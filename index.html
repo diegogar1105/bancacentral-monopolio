@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banca Central de Monopoly Personalizado</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary': '#1e3a8a', // Azul oscuro
+                        'secondary': '#fcd34d', // Amarillo Monopolio
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        /* Clases para colores de propiedades */
+        .color-morado-oscuro { background-color: #5d259c; }
+        .color-celeste { background-color: #87ceeb; }
+        /* Morado Claro (Lilac/Magenta) */
+        .color-morado-claro { background-color: #d393e8; }
+        .color-naranja { background-color: #ff9900; }
+        .color-rojo { background-color: #ff0000; }
+        .color-amarillo { background-color: #ffc300; }
+        .color-verde { background-color: #008000; }
+        .color-azul { background-color: #0000ff; }
+        .color-negro { background-color: #333333; }
+        .color-gris { background-color: #a0a0a0; }
+
+        .prop-card { transition: all 0.2s; }
+        .prop-card:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+    </style>
+    <script>
+        // Clave para guardar y cargar el estado en el almacenamiento local del navegador
+        const STORAGE_KEY = 'monopoly_banca_state';
+
+        // Estado del Juego Global (Local)
+        window.gameState = {
+            bank: { balance: 0, houses: 32, hotels: 12 },
+            players: [],
+            properties: []
+        };
+        
+        // ===============================================
+        // DATOS MAESTROS DE PROPIEDADES
+        // ===============================================
+
+        const PROPERTIES_DATA = [
+            // Morado Oscuro ($50 Costo Construcción)
+            { id: 'mediterranea', name: 'Avenida Mediterránea', group: 'Morado Oscuro', color: 'morado-oscuro', price: 60, mortgage: 30, houseCost: 50, hotelCost: 50 },
+            { id: 'baltica', name: 'Avenida Báltica', group: 'Morado Oscuro', color: 'morado-oscuro', price: 60, mortgage: 30, houseCost: 50, hotelCost: 50 },
+            // Celeste ($50 Costo Construcción)
+            { id: 'oriental', name: 'Avenida Oriental', group: 'Celeste', color: 'celeste', price: 100, mortgage: 50, houseCost: 50, hotelCost: 50 },
+            { id: 'vermont', name: 'Avenida Vermont', group: 'Celeste', color: 'celeste', price: 100, mortgage: 50, houseCost: 50, hotelCost: 50 },
+            { id: 'connecticut', name: 'Avenida Connecticut', group: 'Celeste', color: 'celeste', price: 120, mortgage: 60, houseCost: 50, hotelCost: 50 },
+            // Morado Claro ($100 Costo Construcción)
+            { id: 'sancarlos', name: 'Plaza San Carlos', group: 'Morado Claro', color: 'morado-claro', price: 140, mortgage: 70, houseCost: 100, hotelCost: 100 },
+            { id: 'estados', name: 'Avenida De Los Estados', group: 'Morado Claro', color: 'morado-claro', price: 140, mortgage: 70, houseCost: 100, hotelCost: 100 },
+            { id: 'virginia', name: 'Avenida Virginia', group: 'Morado Claro', color: 'morado-claro', price: 160, mortgage: 80, houseCost: 100, hotelCost: 100 },
+            // Naranja ($100 Costo Construcción)
+            { id: 'santiago', name: 'Plaza Santiago', group: 'Naranja', color: 'naranja', price: 180, mortgage: 90, houseCost: 100, hotelCost: 100 },
+            { id: 'tennessee', name: 'Avenida Tennessee', group: 'Naranja', color: 'naranja', price: 180, mortgage: 90, houseCost: 100, hotelCost: 100 },
+            { id: 'nuevayork', name: 'Avenida Nueva York', group: 'Naranja', color: 'naranja', price: 200, mortgage: 100, houseCost: 100, hotelCost: 100 },
+            // Rojo ($150 Costo Construcción)
+            { id: 'kentucky', name: 'Avenida Kentucky', group: 'Rojo', color: 'rojo', price: 220, mortgage: 110, houseCost: 150, hotelCost: 150 },
+            { id: 'indiana', name: 'Avenida Indiana', group: 'Rojo', color: 'rojo', price: 220, mortgage: 110, houseCost: 150, hotelCost: 150 },
+            { id: 'illinois', name: 'Avenida Illinois', group: 'Rojo', color: 'rojo', price: 240, mortgage: 120, houseCost: 150, hotelCost: 150 },
+            // Amarillo ($150 Costo Construcción)
+            { id: 'atlantico', name: 'Avenida Atlántico', group: 'Amarillo', color: 'amarillo', price: 260, mortgage: 130, houseCost: 150, hotelCost: 150 },
+            { id: 'ventnor', name: 'Avenida Ventnor', group: 'Amarillo', color: 'amarillo', price: 260, mortgage: 130, houseCost: 150, hotelCost: 150 },
+            { id: 'marvin', name: 'Jardines Marvin', group: 'Amarillo', color: 'amarillo', price: 280, mortgage: 140, houseCost: 150, hotelCost: 150 },
+            // Verde ($200 Costo Construcción)
+            { id: 'pacifico', name: 'Avenida Pacífico', group: 'Verde', color: 'verde', price: 300, mortgage: 150, houseCost: 200, hotelCost: 200 },
+            { id: 'carolinanorte', name: 'Avenida Carolina del Norte', group: 'Verde', color: 'verde', price: 300, mortgage: 150, houseCost: 200, hotelCost: 200 },
+            { id: 'pensilvania', name: 'Avenida Pensilvania', group: 'Verde', color: 'verde', price: 320, mortgage: 160, houseCost: 200, hotelCost: 200 },
+            // Azul ($200 Costo Construcción)
+            { id: 'parque', name: 'Plaza Del Parque', group: 'Azul', color: 'azul', price: 350, mortgage: 175, houseCost: 200, hotelCost: 200 },
+            { id: 'tablado', name: 'Paseo Tablado', group: 'Azul', color: 'azul', price: 400, mortgage: 200, houseCost: 200, hotelCost: 200 },
+            // Ferrocarriles (Negro)
+            { id: 'ffcc_reading', name: 'Ferrocarril Reading', group: 'Ferrocarril', color: 'negro', price: 200, mortgage: 100, houseCost: 0, hotelCost: 0 },
+            { id: 'ffcc_pensilvania', name: 'Ferrocarril Pensilvania', group: 'Ferrocarril', color: 'negro', price: 200, mortgage: 100, houseCost: 0, hotelCost: 0 },
+            { id: 'ffcc_bo', name: 'Ferrocarril B&O', group: 'Ferrocarril', color: 'negro', price: 200, mortgage: 100, houseCost: 0, hotelCost: 0 },
+            { id: 'ffcc_shortline', name: 'Ferrocarril Shortline', group: 'Ferrocarril', color: 'negro', price: 200, mortgage: 100, houseCost: 0, hotelCost: 0 },
+            // Compañías (Gris)
+            { id: 'compania_agua', name: 'Agua Potable', group: 'Compañía', color: 'gris', price: 150, mortgage: 75, houseCost: 0, hotelCost: 0 },
+            { id: 'compania_electricidad', name: 'Electricidad', group: 'Compañía', color: 'gris', price: 150, mortgage: 75, houseCost: 0, hotelCost: 0 },
+        ];
+        
+        // ===============================================
+        // FUNCIONES DE ALMACENAMIENTO Y CORE
+        // ===============================================
+
+        /**
+         * Inicializa el estado de las propiedades para el juego.
+         * Cada propiedad inicialmente pertenece al banco y no tiene construcciones.
+         */
+        const initializePropertyInventoryData = () => {
+            return PROPERTIES_DATA.map(p => ({
+                id: p.id,
+                name: p.name,
+                group: p.group,
+                color: p.color,
+                price: p.price,
+                mortgage: p.mortgage,
+                houseCost: p.houseCost,
+                hotelCost: p.hotelCost,
+                ownerId: 'bank',
+                housesBuilt: 0, // 5 = Hotel
+                isMortgaged: false
+            }));
+        };
+
+        /**
+         * Carga el estado del juego desde localStorage.
+         */
+        const loadGameState = () => {
+            const storedState = localStorage.getItem(STORAGE_KEY);
+            if (storedState) {
+                try {
+                    window.gameState = JSON.parse(storedState);
+                    return true;
+                } catch (e) {
+                    console.error("Error al parsear el estado guardado:", e);
+                    localStorage.removeItem(STORAGE_KEY); // Limpiar datos corruptos
+                }
+            }
+            return false;
+        };
+
+        /**
+         * Guarda el estado actual del juego en localStorage.
+         */
+        const saveGameState = () => {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(window.gameState));
+                renderMainApp(); // Volver a dibujar la UI después de guardar
+            } catch (error) {
+                console.error("Error al guardar el estado del juego:", error);
+                showMessage("ERROR: No se pudo guardar el estado en el almacenamiento local.", true);
+            }
+        };
+
+        /**
+         * Formatea un número como moneda.
+         */
+        const formatCurrency = (amount) => `$${amount.toLocaleString('es-VE')}`;
+        
+        /**
+         * Muestra mensajes de estado y errores.
+         */
+        const showMessage = (message, isError = false) => {
+            const container = document.getElementById('message-container');
+            // Usamos un ID de mensaje único para que la UI sepa que es un nuevo mensaje
+            const messageId = `msg-${Date.now()}`; 
+            container.innerHTML = `<div id="${messageId}" class="p-3 mb-4 rounded-lg text-sm font-medium ${isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}">${message}</div>`;
+            
+            // Opcional: desaparecer el mensaje después de un tiempo
+            setTimeout(() => {
+                const msgEl = document.getElementById(messageId);
+                if (msgEl) msgEl.remove();
+            }, 5000); 
+        };
+
+        /**
+         * Maneja todas las transacciones monetarias entre Jugador y Banco.
+         */
+        const processTransaction = (playerId, amount, reason) => {
+            const player = window.gameState.players.find(p => p.id === playerId);
+            if (!player) {
+                showMessage(`Error: Jugador con ID ${playerId} no encontrado.`, true);
+                return false;
+            }
+
+            // amount positivo = Jugador paga al banco (resta del jugador)
+            // amount negativo = Jugador cobra del banco (suma al jugador)
+            const isPaymentToBank = amount > 0; 
+            const absAmount = Math.abs(amount);
+
+            if (isPaymentToBank && player.balance < absAmount) {
+                showMessage(`⚠️ Saldo Insuficiente para ${player.name}. Saldo: ${formatCurrency(player.balance)}. Necesita: ${formatCurrency(absAmount)}.`, true);
+                return false;
+            }
+
+            // 1. Actualizar saldos
+            player.balance -= amount; // Si amount es positivo (pago), resta. Si es negativo (cobro), suma.
+            window.gameState.bank.balance += amount; 
+
+            // 2. Registrar el mensaje de la transacción
+            const direction = isPaymentToBank ? '→ Banco' : '← Banco';
+            const message = `${player.name} ${isPaymentToBank ? 'Pagó' : 'Recibió'} ${formatCurrency(absAmount)} por ${reason}`;
+            console.log(message);
+            
+            // 3. Guardar y Renderizar (llamado dentro de saveGameState)
+            saveGameState();
+            showMessage(`✅ Transacción Exitosa: ${message}`);
+            return true;
+        };
+
+        // ===============================================
+        // FUNCIONES ESPECÍFICAS DE REGLAS DEL JUEGO
+        // ===============================================
+
+        /**
+         * Inicia el juego tras el input del usuario.
+         */
+        window.startNewGame = (event) => {
+            event.preventDefault();
+            const numPlayers = parseInt(document.getElementById('num-players').value);
+            const playerNames = [];
+            for (let i = 1; i <= numPlayers; i++) {
+                // Asegura que se lean todos los campos de nombre generados dinámicamente
+                const playerNameInput = document.getElementById(`player-name-${i}`);
+                if (playerNameInput) {
+                    playerNames.push(playerNameInput.value.trim() || `Jugador ${i}`);
+                } else {
+                    console.error(`Input de jugador ${i} no encontrado.`);
+                    playerNames.push(`Jugador ${i}`);
+                }
+            }
+
+            const startAmount = numPlayers <= 4 ? 1500 : 750;
+            const totalRepartido = numPlayers * startAmount;
+            
+            // 1. Inicializar Banca (Total inicial $13,090)
+            window.gameState.bank = { houses: 32, hotels: 12, balance: 13090 - totalRepartido };
+            
+            // 2. Inicializar Jugadores
+            window.gameState.players = playerNames.map((name, index) => ({
+                id: `p${index + 1}`,
+                name: name,
+                balance: startAmount,
+            }));
+            
+            // 3. Inicializar Propiedades
+            window.gameState.properties = initializePropertyInventoryData();
+
+            // 4. Guardar estado inicial y cambiar a la vista principal
+            saveGameState();
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+        };
+
+        /**
+         * Maneja el cobro del sueldo de $200 al pasar por Salida.
+         */
+        window.paySalary = (playerId) => {
+            processTransaction(playerId, -200, "Cobro de Salario/Sueldo al pasar por Salida");
+        };
+
+        /**
+         * Calcula el costo total de reparaciones basado en el inventario del jugador.
+         * @param {string} playerId 
+         * @param {string} cardType 'comunal' o 'casualidad'
+         */
+        window.calculateRepairs = (playerId, cardType) => {
+            const playerProperties = window.gameState.properties.filter(p => p.ownerId === playerId);
+            let totalHouses = 0;
+            let totalHotels = 0;
+
+            // Contar el total de casas y hoteles
+            playerProperties.forEach(p => {
+                if (p.housesBuilt > 0) {
+                    if (p.housesBuilt === 5) { // 5 = Hotel (según convención interna)
+                        totalHotels += 1;
+                    } else if (p.housesBuilt < 5) {
+                        totalHouses += p.housesBuilt;
+                    }
+                }
+            });
+
+            let costPerHouse = 0;
+            let costPerHotel = 0;
+            let reason = "";
+
+            if (cardType === 'comunal') {
+                // Arca Comunal #4: $40 por casa, $115 por hotel.
+                costPerHouse = 40;
+                costPerHotel = 115;
+                reason = "Reparación de Calzadas (Arca Comunal)";
+            } else if (cardType === 'casualidad') {
+                // Casualidad #4: $25 por casa, $100 por hotel.
+                costPerHouse = 25;
+                costPerHotel = 100;
+                reason = "Reparaciones Generales (Casualidad)";
+            }
+
+            const totalCost = (totalHouses * costPerHouse) + (totalHotels * costPerHotel);
+            
+            if (totalCost > 0) {
+                const player = window.gameState.players.find(p => p.id === playerId);
+                showMessage(`Calculado: ${player.name} paga ${formatCurrency(totalCost)} por ${totalHouses} Casas y ${totalHotels} Hoteles.`, false);
+                processTransaction(playerId, totalCost, reason);
+            } else {
+                showMessage("El jugador no tiene casas ni hoteles. No paga reparación.", false);
+            }
+        };
+
+        /**
+         * Función central para transacciones de propiedades.
+         */
+        window.handlePropertyTransaction = (playerId, propertyId, action) => {
+            const propIndex = window.gameState.properties.findIndex(p => p.id === propertyId);
+            const property = window.gameState.properties[propIndex];
+            const player = window.gameState.players.find(p => p.id === playerId);
+            if (!property || !player) return;
+
+            let amount = 0;
+            let reason = "";
+
+            if (action === 'buy') {
+                // Jugador paga al banco (positivo)
+                amount = property.price;
+                reason = `Compra de ${property.name}`;
+                if (processTransaction(playerId, amount, reason)) {
+                    property.ownerId = playerId;
+                } else { return; }
+            } else if (action === 'sell') {
+                 // Banco paga al jugador (negativo, mitad del precio)
+                amount = -(property.price / 2); 
+                reason = `Venta de ${property.name} a la Banca`;
+                if (property.housesBuilt > 0) {
+                    showMessage("ERROR: Debe vender todas las casas/hoteles antes de vender la propiedad.", true);
+                    return;
+                }
+                if (processTransaction(playerId, amount, reason)) {
+                    property.ownerId = 'bank';
+                    property.isMortgaged = false; // Se limpia la hipoteca al volver al banco
+                } else { return; }
+            } else if (action === 'mortgage') {
+                // Banco paga al jugador (negativo: el jugador recibe dinero)
+                amount = -property.mortgage; 
+                reason = `Hipoteca de ${property.name}`;
+                if (property.housesBuilt > 0) {
+                    showMessage("ERROR: Debe vender todas las casas/hoteles antes de hipotecar.", true);
+                    return;
+                }
+                if (property.isMortgaged) {
+                    showMessage("ERROR: La propiedad ya está hipotecada.", true);
+                    return;
+                }
+                if (processTransaction(playerId, amount, reason)) {
+                    property.isMortgaged = true;
+                } else { return; }
+            } else if (action === 'unmortgage') {
+                // Jugador paga al banco la hipoteca + 10% de interés
+                amount = property.mortgage * 1.1;
+                amount = Math.ceil(amount); // Redondeo
+                reason = `Cancelar Hipoteca de ${property.name}`;
+                if (!property.isMortgaged) {
+                    showMessage("ERROR: La propiedad no está hipotecada.", true);
+                    return;
+                }
+                if (processTransaction(playerId, amount, reason)) {
+                    property.isMortgaged = false;
+                } else { return; }
+            }
+
+            window.gameState.properties[propIndex] = property;
+            saveGameState();
+            renderPropertyManagement(playerId); // Volver a renderizar solo esta sección
+            renderConstructionManagement(playerId); // También actualizar construcción
+        };
+
+        /**
+         * Función central para transacciones de construcción.
+         */
+        window.handleConstructionTransaction = (playerId, propertyId, action) => {
+            const propIndex = window.gameState.properties.findIndex(p => p.id === propertyId);
+            const property = window.gameState.properties[propIndex];
+            if (!property || property.ownerId !== playerId || property.isMortgaged) {
+                showMessage("ERROR: Propiedad no poseída o hipotecada. No se puede construir/vender.", true);
+                return;
+            }
+
+            let amount = 0;
+            let reason = "";
+
+            if (action === 'buy_house') {
+                amount = property.houseCost;
+                reason = `Compra de Casa en ${property.name}`;
+                if (property.housesBuilt >= 4) { showMessage("ERROR: Máximo 4 casas. Debe comprar un Hotel.", true); return; }
+                if (window.gameState.bank.houses <= 0) { showMessage("ERROR: La Banca no tiene Casas disponibles (32 máx).", true); return; }
+                
+                if (processTransaction(playerId, amount, reason)) {
+                    property.housesBuilt += 1;
+                    window.gameState.bank.houses -= 1;
+                } else { return; }
+
+            } else if (action === 'buy_hotel') {
+                amount = property.hotelCost;
+                reason = `Compra de Hotel en ${property.name}`;
+                if (property.housesBuilt !== 4) { showMessage("ERROR: Se necesitan exactamente 4 casas para comprar un Hotel.", true); return; }
+                if (window.gameState.bank.hotels <= 0) { showMessage("ERROR: La Banca no tiene Hoteles disponibles (12 máx).", true); return; }
+                
+                if (processTransaction(playerId, amount, reason)) {
+                    // Paga costo, devuelve 4 casas, recibe 1 hotel
+                    property.housesBuilt = 5; // 5 representa 1 hotel
+                    window.gameState.bank.houses += 4; // Devuelve 4 casas al Banco
+                    window.gameState.bank.hotels -= 1; // Banco pierde 1 hotel
+                } else { return; }
+
+            } else if (action === 'sell_house') {
+                amount = -Math.ceil(property.houseCost / 2); // Venta a mitad de precio (Banco paga al jugador)
+                reason = `Venta de Casa en ${property.name}`;
+                if (property.housesBuilt <= 0 || property.housesBuilt === 5) { showMessage("ERROR: No hay casas para vender.", true); return; }
+                
+                if (processTransaction(playerId, amount, reason)) {
+                    property.housesBuilt -= 1;
+                    window.gameState.bank.houses += 1;
+                } else { return; }
+
+            } else if (action === 'sell_hotel') {
+                amount = -Math.ceil(property.hotelCost / 2); // Venta de hotel (Banco paga al jugador)
+                reason = `Venta de Hotel en ${property.name}`;
+                if (property.housesBuilt !== 5) { showMessage("ERROR: No hay hotel para vender.", true); return; }
+
+                if (processTransaction(playerId, amount, reason)) {
+                    // El jugador está vendiendo un hotel.
+                    window.gameState.bank.houses += 4; // El banco recibe las 4 casas "liberadas"
+                    window.gameState.bank.hotels += 1; // Banco recupera 1 hotel
+                    property.housesBuilt = 4; // Se convierte en 4 casas
+                } else { return; }
+            }
+
+            window.gameState.properties[propIndex] = property;
+            saveGameState();
+            renderConstructionManagement(playerId); // Volver a renderizar solo esta sección
+            renderPropertyManagement(playerId); // Actualizar también la gestión de hipotecas
+        };
+        
+        // ===============================================
+        // FUNCIONES DE RENDERIZACIÓN DE UI
+        // ===============================================
+
+        /**
+         * Genera los inputs para los nombres de los jugadores en la pantalla de inicio.
+         */
+        window.renderPlayerNameInputs = () => {
+            const numPlayers = parseInt(document.getElementById('num-players').value);
+            const container = document.getElementById('player-name-inputs');
+            container.innerHTML = '';
+            
+            if (numPlayers < 2 || numPlayers > 11) {
+                container.innerHTML = '<p class="text-sm text-center text-red-500 font-semibold mt-2">Número de jugadores debe ser entre 2 y 11.</p>';
+                document.getElementById('start-button').disabled = true;
+                document.getElementById('initial-cash-info').textContent = 'Valor inválido.';
+                return;
+            }
+            document.getElementById('start-button').disabled = false;
+
+            const startAmount = numPlayers <= 4 ? 1500 : 750;
+            document.getElementById('initial-cash-info').textContent = `Cada jugador recibirá ${formatCurrency(startAmount)} al inicio.`;
+
+            for (let i = 1; i <= numPlayers; i++) {
+                // Mantener el nombre si ya existía para una mejor UX
+                const existingName = window.gameState.players[i-1] ? window.gameState.players[i-1].name : `Jugador ${i}`;
+
+                container.innerHTML += `
+                    <div class="mb-2">
+                        <label for="player-name-${i}" class="block text-sm font-medium text-gray-700">Nombre Jugador ${i}</label>
+                        <input type="text" id="player-name-${i}" value="${existingName}" required class="w-full p-2 border border-gray-300 rounded-md">
+                    </div>
+                `;
+            }
+        };
+
+        /**
+         * Renderiza la vista principal de la aplicación.
+         */
+        const renderMainApp = () => {
+            // 1. Renderizar Banca y Monedas
+            document.getElementById('bank-balance').textContent = formatCurrency(window.gameState.bank.balance);
+            document.getElementById('bank-houses').textContent = window.gameState.bank.houses;
+            document.getElementById('bank-hotels').textContent = window.gameState.bank.hotels;
+            
+            // 2. Renderizar Selectores de Jugadores
+            const playerOptions = window.gameState.players.map(p => 
+                `<option value="${p.id}">${p.name} (${formatCurrency(p.balance)})</option>`
+            ).join('');
+
+            const playerListHTML = window.gameState.players.map(p => `
+                <div class="flex justify-between items-center py-2 border-b">
+                    <span class="text-lg font-medium text-gray-900">${p.name}</span>
+                    <span class="text-2xl font-bold ${p.balance < 0 ? 'text-red-600' : 'text-green-600'}">${formatCurrency(p.balance)}</span>
+                </div>
+                <!-- Botón de Salario de $200 -->
+                <button onclick="paySalary('${p.id}')" class="w-full py-1 text-xs bg-primary text-white rounded-md mt-1 hover:bg-blue-800 transition duration-150 mb-3">
+                    Pagar Salario ($200)
+                </button>
+            `).join('');
+            document.getElementById('player-list').innerHTML = playerListHTML;
+
+            // Actualizar selectores para transacciones
+            const selectors = ['trans-player', 'card-player', 'prop-player', 'construction-player'];
+            selectors.forEach(id => {
+                const select = document.getElementById(id);
+                if (select) {
+                    const currentValue = select.value;
+                    select.innerHTML = playerOptions;
+                    // Intenta mantener el valor seleccionado o usa el primero
+                    if (currentValue && window.gameState.players.some(p => p.id === currentValue)) {
+                         select.value = currentValue;
+                    } else if (window.gameState.players.length > 0) {
+                        select.value = window.gameState.players[0].id;
+                    } else {
+                        // No hay jugadores, limpiar si aplica
+                        return;
+                    }
+                    
+                    // Asegura que el selector de propiedades/construcción muestre la gestión correcta
+                    const selectedPlayerId = select.value;
+                    if (id === 'prop-player') {
+                        select.onchange = (e) => renderPropertyManagement(e.target.value);
+                        // Asegura que se renderice la gestión de propiedades al cargar
+                        renderPropertyManagement(selectedPlayerId); 
+                    }
+                     if (id === 'construction-player') {
+                        select.onchange = (e) => renderConstructionManagement(e.target.value);
+                        // Asegura que se renderice la gestión de construcción al cargar
+                        renderConstructionManagement(selectedPlayerId);
+                    }
+                }
+            });
+        };
+
+        /**
+         * Renderiza el selector de propiedades para la compra/hipoteca/venta.
+         */
+        const renderPropertyManagement = (playerId) => {
+            const container = document.getElementById('property-actions-container');
+            const playerOwned = window.gameState.properties.filter(p => p.ownerId === playerId);
+            const bankOwned = window.gameState.properties.filter(p => p.ownerId === 'bank' && !p.isMortgaged); // Solo banco NO hipotecadas
+
+            let html = '<h3 class="text-lg font-semibold mb-2 text-primary">Propiedades de la Banca (Disponibles para Compra)</h3>';
+            html += '<div class="space-y-2 mb-6">';
+            if (bankOwned.length === 0) {
+                 html += '<p class="text-sm text-gray-500">No quedan propiedades sin dueño.</p>';
+            }
+            bankOwned.forEach(p => {
+                html += `
+                    <div class="prop-card flex justify-between items-center p-2 rounded-lg bg-gray-50 border border-gray-200">
+                        <div class="w-1/12 h-6 rounded-l-lg ${'color-' + p.color} mr-2"></div>
+                        <span class="font-medium text-sm flex-grow">${p.name}</span>
+                        <button onclick="handlePropertyTransaction('${playerId}', '${p.id}', 'buy')" 
+                                class="bg-green-600 text-white text-xs px-2 py-1 rounded-full hover:bg-green-700 transition">
+                            Comprar (${formatCurrency(p.price)})
+                        </button>
+                    </div>
+                `;
+            });
+            html += '</div>';
+
+            html += '<h3 class="text-lg font-semibold mb-2 text-primary">Propiedades del Jugador (Acciones)</h3>';
+            html += '<div class="space-y-2">';
+            if (playerOwned.length === 0) {
+                html += '<p class="text-sm text-gray-500">Este jugador no posee propiedades.</p>';
+            }
+            playerOwned.forEach(p => {
+                const mortgageText = p.isMortgaged ? 'Deshipotecar' : 'Hipotecar';
+                const mortgageAction = p.isMortgaged ? 'unmortgage' : 'mortgage';
+                const mortgageColor = p.isMortgaged ? 'bg-yellow-600' : 'bg-red-600';
+                
+                // Calculamos el monto de la transacción para mostrar en el botón
+                const mortgageAmount = p.isMortgaged 
+                    ? Math.ceil(p.mortgage * 1.1) // Paga 110% para deshipotecar
+                    : p.mortgage; // Recibe 50% para hipotecar
+
+                const mortgagePrefix = p.isMortgaged ? 'Paga ' : 'Recibe ';
+                const isConstructionBlocked = p.housesBuilt > 0;
+                const isDisabled = !p.isMortgaged && isConstructionBlocked; // No se puede hipotecar con construcciones
+
+                html += `
+                    <div class="prop-card flex flex-col p-3 rounded-lg bg-white border shadow-sm ${p.isMortgaged ? 'border-red-400 border-2' : 'border-gray-200'}">
+                        <div class="flex items-center mb-2">
+                            <div class="w-3 h-3 rounded-full ${'color-' + p.color} mr-2"></div>
+                            <span class="font-bold text-sm flex-grow">${p.name} ${p.isMortgaged ? '(HIPOTECADA)' : ''}</span>
+                            <span class="text-xs font-semibold text-gray-600 ml-auto">${p.housesBuilt === 5 ? 'Hotel' : (p.housesBuilt > 0 ? `${p.housesBuilt} Casas` : '')}</span>
+                        </div>
+                        <div class="flex space-x-2 text-xs">
+                            <!-- Botón de Hipoteca/Deshipoteca -->
+                            <button onclick="handlePropertyTransaction('${playerId}', '${p.id}', '${mortgageAction}')" 
+                                    class="flex-1 ${mortgageColor} text-white px-2 py-1 rounded-md hover:opacity-90 transition disabled:opacity-50"
+                                    ${isDisabled ? 'disabled' : ''} >
+                                ${mortgageText} (${mortgagePrefix} ${formatCurrency(mortgageAmount)})
+                            </button>
+                            <!-- Botón de Venta al Banco -->
+                            <button onclick="handlePropertyTransaction('${playerId}', '${p.id}', 'sell')" 
+                                    class="flex-1 bg-gray-400 text-white px-2 py-1 rounded-md hover:bg-gray-500 transition disabled:opacity-50"
+                                     ${isConstructionBlocked ? 'disabled' : ''}>
+                                Vender (Recibe ${formatCurrency(p.price / 2)})
+                            </button>
+                        </div>
+                        ${isDisabled ? '<p class="text-red-500 text-xs mt-2">⚠️ Venda las construcciones antes de hipotecar.</p>' : ''}
+                    </div>
+                `;
+            });
+            html += '</div>';
+            container.innerHTML = html;
+        };
+
+         /**
+         * Renderiza el selector de propiedades para la construcción/demolición.
+         */
+        const renderConstructionManagement = (playerId) => {
+            const container = document.getElementById('construction-actions-container');
+            // Solo propiedades de lote que no estén hipotecadas
+            const playerOwned = window.gameState.properties.filter(p => p.ownerId === playerId && p.houseCost > 0 && !p.isMortgaged);
+
+            let html = '';
+            
+            if (playerOwned.length === 0) {
+                html += '<p class="text-sm text-gray-500">Este jugador no posee propiedades construibles o están hipotecadas.</p>';
+            }
+            
+            playerOwned.forEach(p => {
+                const numHouses = p.housesBuilt === 5 ? 'Hotel' : p.housesBuilt;
+                const cost = p.housesBuilt < 4 ? p.houseCost : p.hotelCost;
+                const sellCost = Math.ceil(cost / 2);
+                const canBuyHouse = p.housesBuilt < 4;
+                const canBuyHotel = p.housesBuilt === 4;
+                const canSellHouse = p.housesBuilt > 0 && p.housesBuilt < 5;
+                const canSellHotel = p.housesBuilt === 5;
+                
+                html += `
+                    <div class="prop-card flex flex-col p-3 rounded-lg bg-white border shadow-sm border-gray-200">
+                        <div class="flex items-center mb-2">
+                            <div class="w-3 h-3 rounded-full ${'color-' + p.color} mr-2"></div>
+                            <span class="font-bold text-sm">${p.name}</span>
+                            <span class="ml-auto text-sm font-semibold">${numHouses}</span>
+                        </div>
+                        <div class="flex flex-wrap gap-2 text-xs">
+                            ${canBuyHouse ? `<button onclick="handleConstructionTransaction('${playerId}', '${p.id}', 'buy_house')" class="bg-blue-600 text-white px-2 py-1 rounded-md hover:bg-blue-700 transition disabled:opacity-50" ${window.gameState.bank.houses <= 0 ? 'disabled' : ''}>Comprar Casa (${formatCurrency(p.houseCost)})</button>` : ''}
+                            ${canBuyHotel ? `<button onclick="handleConstructionTransaction('${playerId}', '${p.id}', 'buy_hotel')" class="bg-purple-600 text-white px-2 py-1 rounded-md hover:bg-purple-700 transition disabled:opacity-50" ${window.gameState.bank.hotels <= 0 ? 'disabled' : ''}>Comprar Hotel (${formatCurrency(p.hotelCost)})</button>` : ''}
+                            ${canSellHouse ? `<button onclick="handleConstructionTransaction('${playerId}', '${p.id}', 'sell_house')" class="bg-gray-400 text-white px-2 py-1 rounded-md hover:bg-gray-500 transition">Vender Casa (Recibe ${formatCurrency(sellCost)})</button>` : ''}
+                            ${canSellHotel ? `<button onclick="handleConstructionTransaction('${playerId}', '${p.id}', 'sell_hotel')" class="bg-gray-400 text-white px-2 py-1 rounded-md hover:bg-gray-500 transition">Vender Hotel (Recibe ${formatCurrency(sellCost)})</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        };
+        
+        // ===============================================
+        // INICIALIZACIÓN DE LA APP
+        // ===============================================
+
+        window.onload = () => {
+            const gameLoaded = loadGameState();
+            
+            if (gameLoaded && window.gameState.players.length > 0) {
+                // Si hay una partida guardada, mostrar la app principal
+                document.getElementById('setup-screen').classList.add('hidden');
+                document.getElementById('main-app').classList.remove('hidden');
+                renderMainApp();
+            } else {
+                // Si no hay datos, mostrar pantalla de inicio
+                document.getElementById('setup-screen').classList.remove('hidden');
+                document.getElementById('main-app').classList.add('hidden');
+                window.renderPlayerNameInputs(); // Renderizar inputs iniciales
+            }
+        };
+
+        /**
+         * Función para resetear el juego manualmente.
+         */
+        window.resetGame = () => {
+            showMessage("⚠️ Reiniciando el juego... todos los datos serán borrados.", true);
+            localStorage.removeItem(STORAGE_KEY);
+            // Pequeño retraso para que el mensaje sea visible antes de recargar
+            setTimeout(() => {
+                window.location.reload();
+            }, 500);
+        };
+    </script>
+</head>
+
+<body class="bg-gray-50 flex flex-col min-h-screen">
+    <header class="bg-primary shadow-lg p-4 sticky top-0 z-10">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-extrabold text-secondary">🏦 BANKING APP MONOPOLY</h1>
+            <button onclick="resetGame()" class="bg-red-500 hover:bg-red-700 text-white font-semibold py-1 px-3 rounded-md text-sm transition">
+                Reiniciar Juego
+            </button>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal de Mensajes -->
+    <div id="message-container" class="max-w-7xl mx-auto w-full px-4 mt-4"></div>
+
+    <!-- PANTALLA DE INICIO DE JUEGO -->
+    <div id="setup-screen" class="flex-grow flex items-center justify-center p-4 hidden">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-lg">
+            <h2 class="text-3xl font-bold mb-6 text-primary text-center">Configurar Nueva Partida</h2>
+            <form onsubmit="startNewGame(event)">
+                <div class="mb-4">
+                    <label for="num-players" class="block text-lg font-medium text-gray-700 mb-2">Cantidad de Jugadores (2-11)</label>
+                    <input type="number" id="num-players" min="2" max="11" value="4" required oninput="renderPlayerNameInputs()"
+                           class="w-full p-3 border-2 border-primary rounded-lg focus:ring-secondary focus:border-secondary transition">
+                </div>
+                <p id="initial-cash-info" class="text-sm text-center text-gray-500 mb-4">Cada jugador recibirá $1,500 al inicio.</p>
+                <div id="player-name-inputs" class="space-y-3 max-h-60 overflow-y-auto pr-2">
+                    <!-- Los inputs de nombres se renderizarán aquí -->
+                </div>
+                <button type="submit" id="start-button" class="w-full py-3 mt-6 bg-green-600 text-white text-lg font-semibold rounded-lg shadow-md hover:bg-green-700 transition duration-200">
+                    Iniciar Juego y Repartir Dinero
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- APLICACIÓN PRINCIPAL (Dashboard) -->
+    <div id="main-app" class="flex-grow max-w-7xl mx-auto w-full p-4 hidden">
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Columna Izquierda: Información de la Banca y Jugadores -->
+            <div class="lg:col-span-1 space-y-6">
+                
+                <!-- Tarjeta de la Banca -->
+                <section class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-primary">
+                    <h2 class="text-2xl font-bold mb-4 text-primary">💰 La Banca Central</h2>
+                    
+                    <div class="flex justify-between items-center mb-4">
+                        <span class="text-lg font-medium text-gray-600">Saldo Total:</span>
+                        <span id="bank-balance" class="text-3xl font-extrabold text-red-600">Cargando...</span>
+                    </div>
+
+                    <div class="space-y-2 pt-4 border-t border-gray-200">
+                        <h3 class="font-semibold text-gray-700">Inventario de Construcciones:</h3>
+                        <div class="flex justify-between">
+                            <span class="text-sm">Casas (Máx 32):</span>
+                            <span id="bank-houses" class="font-bold text-lg text-primary">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm">Hoteles (Máx 12):</span>
+                            <span id="bank-hotels" class="font-bold text-lg text-primary">0</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Lista de Jugadores (Saldos) -->
+                <section class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-2xl font-bold mb-4 text-primary">Jugadores y Saldos</h2>
+                    <div id="player-list" class="divide-y divide-gray-100">
+                        <!-- La lista de jugadores se renderizará aquí -->
+                    </div>
+                </section>
+            </div>
+
+            <!-- Columna Derecha: Acciones y Transacciones -->
+            <div class="lg:col-span-2 space-y-6">
+
+                <!-- 1. Transacciones Rápidas (Cartas y Fijos) -->
+                <section class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-secondary">
+                    <h2 class="text-2xl font-bold mb-4 text-primary">Transacciones de Cartas (Banco ↔ Jugador)</h2>
+                    <select id="card-player" class="w-full p-3 border border-gray-300 rounded-lg mb-4 text-lg"></select>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <!-- Arca Comunal -->
+                        <div class="col-span-1 bg-gray-50 p-3 rounded-lg">
+                            <h3 class="font-bold text-gray-800 mb-2">Arca Comunal</h3>
+                            <button onclick="processTransaction(document.getElementById('card-player').value, -200, 'Error del Banco')" class="btn-card-pago">Recibe $200 (Error Banco)</button>
+                            <button onclick="processTransaction(document.getElementById('card-player').value, -10, 'Premio Belleza')" class="btn-card-pago">Recibe $10 (Belleza)</button>
+                            <button onclick="processTransaction(document.getElementById('card-player').value, -25, 'Servicios Prestados')" class="btn-card-pago">Recibe $25 (Servicios)</button>
+                            <button onclick="processTransaction(document.getElementById('card-player').value, -45, 'Venta de Acciones')" class="btn-card-pago">Recibe $45 (Acciones)</button>
+                            <button onclick="processTransaction(document.getElementById('card-player').value, -100, 'Póliza Dotal')" class="btn-card-pago">Recibe $100 (Póliza)</button>
+                            <button onclick="processTransaction(document.getElementById('card-player').value, -100, 'Ahorros Navidad')" class="btn-card-pago">Recibe $100 (Navidad)</button>
+                            <button onclick="processTransaction(document.getElementById('card-player').value, -100, 'Herencia')" class="btn-card-pago">Recibe $100 (Herencia)</button>
+                            <button onclick="processTransaction(document.getElementById('card-player').value, 50, 'Pago Médico')" class="btn-card-cobro mt-2">Paga $50 (Médico)</button>
+                            <button onclick="processTransaction(document.getElementById('card-player').value, 150, 'Contribución Escuelas')" class="btn-card-cobro">Paga $150 (Escuelas)</button>
+                            <button onclick="calculateRepairs(document.getElementById('card-player').value, 'comunal')" class="btn-card-calculo mt-2">Rep. CALZADAS (Calcular)</button>
+                        </div>
+                        
+                        <!-- Casualidad -->
+                        <div class="col-span-1 bg-gray-50 p-3 rounded-lg">
+                            <h3 class="font-bold text-gray-800 mb-2">Casualidad</h3>
+                            <button onclick="processTransaction(document.getElementById('card-player').value, -50, 'Dividendo')" class="btn-card-pago">Recibe $50 (Dividendo)</button>
+                            <button onclick="processTransaction(document.getElementById('card-player').value, -150, 'Inversión Caja de Ahorros')" class="btn-card-pago">Recibe $150 (Caja Ahorros)</button>
+                            <button onclick="processTransaction(document.getElementById('card-player').value, 15, 'Impuesto para los Pobres')" class="btn-card-cobro mt-2">Paga $15 (Imp. Pobres)</button>
+                            <button onclick="calculateRepairs(document.getElementById('card-player').value, 'casualidad')" class="btn-card-calculo mt-2">Rep. GENERALES (Calcular)</button>
+                        </div>
+                    </div>
+                    <style>
+                        .btn-card-pago { @apply w-full py-1 mb-1 text-sm bg-green-600 text-white rounded-md hover:bg-green-700 transition duration-150; }
+                        .btn-card-cobro { @apply w-full py-1 mb-1 text-sm bg-red-600 text-white rounded-md hover:bg-red-700 transition duration-150; }
+                        .btn-card-calculo { @apply w-full py-1 mb-1 text-sm bg-yellow-500 text-gray-800 rounded-md hover:bg-yellow-600 transition duration-150 font-semibold; }
+                    </style>
+                </section>
+
+                <!-- 2. Gestión de Propiedades (Compra/Hipoteca) -->
+                <section class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-primary">
+                    <h2 class="text-2xl font-bold mb-4 text-primary">Compra/Hipoteca de Propiedades</h2>
+                    <select id="prop-player" class="w-full p-3 border border-gray-300 rounded-lg mb-4 text-lg"></select>
+                    <div id="property-actions-container" class="space-y-4">
+                        <!-- Las opciones de propiedades se renderizarán aquí -->
+                    </div>
+                </section>
+
+                <!-- 3. Gestión de Construcción (Casas/Hoteles) -->
+                <section class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-primary">
+                    <h2 class="text-2xl font-bold mb-4 text-primary">Construcción y Venta</h2>
+                    <select id="construction-player" class="w-full p-3 border border-gray-300 rounded-lg mb-4 text-lg"></select>
+                    <div id="construction-actions-container" class="space-y-4">
+                        <!-- Las opciones de construcción se renderizarán aquí -->
+                    </div>
+                </section>
+
+                <!-- 4. Transacciones Libres (Monto Manual) -->
+                 <section class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-primary">
+                    <h2 class="text-2xl font-bold mb-4 text-primary">Transferencia Manual (Impuestos, etc.)</h2>
+                    <form onsubmit="event.preventDefault(); processTransaction(document.getElementById('trans-player').value, parseFloat(document.getElementById('trans-amount').value), document.getElementById('trans-reason').value)">
+                        <select id="trans-player" class="w-full p-3 border border-gray-300 rounded-lg mb-4 text-lg"></select>
+                        <div class="mb-4">
+                            <label for="trans-amount" class="block text-sm font-medium text-gray-700 mb-1">Monto (Positivo: Paga al Banco | Negativo: Cobra del Banco)</label>
+                            <input type="number" id="trans-amount" step="1" required placeholder="Ej: 200 (Paga Impuesto) o -50 (Cobra de Lotería)" 
+                                   class="w-full p-3 border border-gray-300 rounded-lg">
+                        </div>
+                        <div class="mb-4">
+                            <label for="trans-reason" class="block text-sm font-medium text-gray-700 mb-1">Razón (Opcional)</label>
+                            <input type="text" id="trans-reason" placeholder="Impuesto de Lujo, Multa, etc." value="Transacción Manual"
+                                   class="w-full p-3 border border-gray-300 rounded-lg">
+                        </div>
+                        <button type="submit" class="w-full py-3 bg-primary text-white text-lg font-semibold rounded-lg shadow-md hover:bg-blue-800 transition duration-200">
+                            Ejecutar Transacción
+                        </button>
+                    </form>
+                </section>
+
+            </div>
+        </div>
+    </div>
+</body>
+</html>
